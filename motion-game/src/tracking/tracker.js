@@ -3,6 +3,19 @@ import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 const HAND_MODEL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
+const PALM_POINTS = [0, 5, 9, 13, 17]
+const RIGHT_HAND_LABEL = "Right"
+
+function palmCenter(landmarks) {
+    let x = 0;
+    let y = 0;
+    for (const i of PALM_POINTS) {
+        x += landmarks[i].x;
+        y += landmarks[i].y;
+    }
+    return { x: x / PALM_POINTS.length, y: y / PALM_POINTS.length };
+}
+
 export class Tracker {
   constructor() {
     this.hands = null;
@@ -10,7 +23,7 @@ export class Tracker {
     this.stream = null;
     this.stopped = false;
     this.lastVideoTime = -1;
-    this.lastResult = { hands: [] };
+    this.lastResult = { hands: [], right: null, left: null };
   }
 
   async init() {
@@ -59,7 +72,16 @@ export class Tracker {
     this.lastVideoTime = this.video.currentTime;
 
     const result = this.hands.detectForVideo(this.video, performance.now());
-    this.lastResult = { hands: result.landmarks };
+
+    let right = null;
+    let left = null;
+    result.landmarks.forEach((landmarks, i) => {
+        const label = result.handedness[i][0].categoryName;
+        if (label === RIGHT_HAND_LABEL) right = palmCenter(landmarks);
+        else left = palmCenter(landmarks);
+    });
+
+    this.lastResult = { hands: result.landmarks, right, left };
     return this.lastResult;
   }
 
