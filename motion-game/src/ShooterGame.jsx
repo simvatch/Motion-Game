@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Tracker } from "./tracking/tracker";
 import shipSprite from "./assets/Boost.png";
-import fireBallSprite from "./assets/Fireball.gif"
-import spaceBg from "./assets/space.jpg"
+import fireBallSprite from "./assets/Fireball.gif";
+import spaceBg from "./assets/space.jpg";
+import enemySprite from "./assets/bad_boost.png";
 
 const FRAME_SIZE = 192;
 const FRAME_COUNT = 5;
@@ -23,6 +24,14 @@ const FIRE_COOLDOWN = 0.15;
 const PROJECTILE_SPEED = 1100;
 const PROJECTILE_SIZE = 56;
 const PROJECT_SPIN = 5;
+
+const ENEMY_FRAME_SIZE = 192;
+const ENEMY_FRAME_COUNT = 5;
+const ENEMY_ANIM_FPS = 10;
+const ENEMY_SCALE = 0.5;
+const ENEMY_ROTATION = Math.PI / 2;
+const ENEMY_SPEED = 120;
+const ENEMY_SPAWN_INTERVAL = 2;
 
 const DEBUG_HAND = true;
 
@@ -48,15 +57,22 @@ export default function ShooterGame() {
     const bgImg = new Image();
     bgImg.src = spaceBg;
 
+    const enemyImg = new Image();
+    enemyImg.src = enemySprite;
+
     let W = 0;
     let H = 0;
     let uiScale = 1;
     let drawSize = 0;
+    let enemyDrawSize = 0;
     let shipW = 0;
     let shipY = 0;
 
     const ship = { x: 0, targetX: 0, animTime: 0 };
     let projectiles = [];
+    let enemies = [];
+    let enemyTime = 0;
+    let spawnTimer = 0.5;
     let leftFist = false;
     let leftOpenness = null;
     let fireTimer = 0;
@@ -73,6 +89,7 @@ export default function ShooterGame() {
       uiScale = H / REF_HEIGHT;
       const scale = SCALE * uiScale;
       drawSize = FRAME_SIZE * scale;
+      enemyDrawSize = ENEMY_FRAME_SIZE * ENEMY_SCALE * uiScale;
       shipW = 94 * scale;
       shipY = H - drawSize * 0.7;
 
@@ -89,6 +106,15 @@ export default function ShooterGame() {
 
     const shoot = () => {
         projectiles.push({ x: ship.x, y: shipY - drawSize * 0.45, angle: 0 });
+    };
+
+    const spawnEnemy = () => {
+        const margin = enemyDrawSize / 2;
+        enemies.push({
+            x: margin + Math.random() * (W - 2 * margin),
+            y: -enemyDrawSize / 2,
+            animOffset: Math.floor(Math.random() * ENEMY_FRAME_COUNT),
+        });
     };
 
     const update = (dt, rightHand, leftHand) => {
@@ -125,6 +151,18 @@ export default function ShooterGame() {
         p.angle += PROJECT_SPIN * dt;
       }
       projectiles = projectiles.filter((p) => p.y > -PROJECTILE_SIZE * uiScale);
+
+      enemyTime += dt;
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnEnemy();
+        spawnTimer += ENEMY_SPAWN_INTERVAL;
+      }
+
+      const enemyStep = ENEMY_SPEED * uiScale * dt;
+      for (const e of enemies) e.y += enemyStep;
+      enemies = enemies.filter((e) => e.y < H + enemyDrawSize);
     };
 
     const drawShip = () => {
@@ -160,6 +198,25 @@ export default function ShooterGame() {
         ctx.restore();
     };
 
+    const drawEnemies = () => {
+      if (!enemyImg.complete || enemyImg.naturalWidth === 0) return;
+
+      for (const e of enemies) {
+        const frame =
+          (Math.floor(enemyTime * ENEMY_ANIM_FPS) + e.animOffset) % ENEMY_FRAME_COUNT;
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(ENEMY_ROTATION);
+        ctx.drawImage(
+          enemyImg,
+          frame * ENEMY_FRAME_SIZE, 0, ENEMY_FRAME_SIZE, ENEMY_FRAME_SIZE,
+          -enemyDrawSize / 2, -enemyDrawSize / 2, enemyDrawSize, enemyDrawSize
+        );
+        ctx.restore();
+      }
+    };
+
     const drawBackground = () => {
         if (!bgImg.complete || bgImg.naturalWidth === 0) {
             ctx.fillStyle = "#0b0d1a";
@@ -177,6 +234,7 @@ export default function ShooterGame() {
       ctx.fillStyle = "#0b0d1a";
       ctx.fillRect(0, 0, W, H);
       drawBackground()
+      drawEnemies()
       drawProjectiles()
       drawShip();
 
