@@ -45,6 +45,9 @@ export default function ShooterGame() {
     const fireballImg = new Image();
     fireballImg.src = fireBallSprite;
 
+    const bgImg = new Image();
+    bgImg.src = spaceBg;
+
     let W = 0;
     let H = 0;
     let uiScale = 1;
@@ -157,9 +160,23 @@ export default function ShooterGame() {
         ctx.restore();
     };
 
+    const drawBackground = () => {
+        if (!bgImg.complete || bgImg.naturalWidth === 0) {
+            ctx.fillStyle = "#0b0d1a";
+            ctx.fillRect(0, 0, W, H);
+            return;
+        }
+
+        const s = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight);
+        const w = bgImg.naturalWidth * s;
+        const h = bgImg.naturalHeight * s;
+        ctx.drawImage(bgImg, (W - w) / 2, (H - h) / 2, w, h);
+    };
+
     const render = () => {
       ctx.fillStyle = "#0b0d1a";
       ctx.fillRect(0, 0, W, H);
+      drawBackground()
       drawProjectiles()
       drawShip();
 
@@ -254,7 +271,7 @@ export default function ShooterGame() {
           width: 220,
           borderRadius: 15,
           transform: "scaleX(-1)",
-          opacity: 0.85,
+          opacity: 1,
           pointerEvents: "none",
         }}
       />
