@@ -4,7 +4,24 @@ const HAND_MODEL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
 const PALM_POINTS = [0, 5, 9, 13, 17]
+const FINGERS = [[8, 5], [12, 9], [16, 13], [20, 17]];
+
 const RIGHT_HAND_LABEL = "Right"
+
+const ASPECT = 4/3;
+
+function dist(a, b) {
+    return Math.hypot((a.x - b.x) * ASPECT, a.y - b.y);
+}
+
+function handOpenness(landmarks) {
+    const wrist = landmarks[0];
+    let sum = 0;
+    for (const[tip, knuckle] of FINGERS) {
+        sum += dist(landmarks[tip], wrist) / dist(landmarks[knuckle], wrist);
+    }
+    return sum / FINGERS.length
+}
 
 function palmCenter(landmarks) {
     let x = 0;
@@ -13,7 +30,7 @@ function palmCenter(landmarks) {
         x += landmarks[i].x;
         y += landmarks[i].y;
     }
-    return { x: x / PALM_POINTS.length, y: y / PALM_POINTS.length };
+    return { x: x / PALM_POINTS.length, y: y / PALM_POINTS.length, openness: handOpenness(landmarks) };
 }
 
 export class Tracker {

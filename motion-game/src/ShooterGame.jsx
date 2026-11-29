@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Tracker } from "./tracking/tracker";
 import shipSprite from "./assets/Boost.png";
+import fireBallSprite from "./assets/Fireball.gif"
+import spaceBg from "./assets/space.jpg"
 
 const FRAME_SIZE = 192;
 const FRAME_COUNT = 5;
@@ -13,6 +15,16 @@ const INPUT_MIN = 0.15;
 const INPUT_MAX = 0.85;
 
 const SMOOTHING = 20;
+
+const FIST_CLOSE = 1.35;
+const FIST_OPEN = 1.6;
+
+const FIRE_COOLDOWN = 0.15;
+const PROJECTILE_SPEED = 1100;
+const PROJECTILE_SIZE = 56;
+const PROJECT_SPIN = 5;
+
+const DEBUG_HAND = true;
 
 export default function ShooterGame() {
   const videoRef = useRef(null);
@@ -30,13 +42,21 @@ export default function ShooterGame() {
     const shipImg = new Image();
     shipImg.src = shipSprite;
 
+    const fireballImg = new Image();
+    fireballImg.src = fireBallSprite;
+
     let W = 0;
     let H = 0;
+    let uiScale = 1;
     let drawSize = 0;
     let shipW = 0;
     let shipY = 0;
 
     const ship = { x: 0, targetX: 0, animTime: 0 };
+    let projectiles = [];
+    let leftFist = false;
+    let leftOpenness = null;
+    let fireTimer = 0;
     let handVisible = false;
     let last = performance.now();
 
@@ -47,7 +67,8 @@ export default function ShooterGame() {
       canvas.width = W;
       canvas.height = H;
 
-      const scale = SCALE * (H / REF_HEIGHT);
+      uiScale = H / REF_HEIGHT;
+      const scale = SCALE * uiScale;
       drawSize = FRAME_SIZE * scale;
       shipW = 94 * scale;
       shipY = H - drawSize * 0.7;
@@ -63,7 +84,11 @@ export default function ShooterGame() {
     resize();
     window.addEventListener("resize", resize);
 
-    const update = (dt, rightHand) => {
+    const shoot = () => {
+        projectiles.push({ x: ship.x, y: shipY - drawSize * 0.45, angle: 0 });
+    };
+
+    const update = (dt, rightHand, leftHand) => {
       if (rightHand) {
         const mirrored = 1 - rightHand.x;
         const t = (mirrored - INPUT_MIN) / (INPUT_MAX - INPUT_MIN);
@@ -73,6 +98,30 @@ export default function ShooterGame() {
 
       ship.x += (ship.targetX - ship.x) * (1 - Math.exp(-SMOOTHING * dt));
       ship.animTime += dt;
+
+      fireTimer -= dt;
+      if (leftHand) {
+        leftOpenness = leftHand.openness;
+        if (!leftFist && leftHand.openness < FIST_CLOSE) {
+            leftFist = true;
+        } else if (leftFist && leftHand.openness > FIST_OPEN) {
+            leftFist = false;
+            if (fireTimer <= 0) {
+                shoot();
+                fireTimer = FIRE_COOLDOWN;
+            }
+        }
+      } else {
+        leftFist = false;
+        leftOpenness = null;
+      }
+
+      const step = PROJECTILE_SPEED * uiScale * dt;
+      for (const p of projectiles) {
+        p.y -= step;
+        p.angle += PROJECT_SPIN * dt;
+      }
+      projectiles = projectiles.filter((p) => p.y > -PROJECTILE_SIZE * uiScale);
     };
 
     const drawShip = () => {
@@ -91,9 +140,27 @@ export default function ShooterGame() {
       ctx.restore();
     };
 
+    const drawProjectiles = () => {
+        if (!fireballImg.complete || fireballImg.naturalWidth === 0) return;
+
+        const size = PROJECTILE_SIZE * uiScale;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        for (const p of projectiles) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.angle);
+            ctx.drawImage(fireballImg, -size / 2, -size / 2, size, size);
+            ctx.restore();
+        }
+        ctx.restore();
+    };
+
     const render = () => {
       ctx.fillStyle = "#0b0d1a";
       ctx.fillRect(0, 0, W, H);
+      drawProjectiles()
       drawShip();
 
       if (!handVisible) {
@@ -101,6 +168,15 @@ export default function ShooterGame() {
         ctx.font = "20px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("Show your right hand to the camera", W / 2, 40);
+      }
+
+      if (DEBUG_HAND) {
+        const state = leftOpenness === null ? "NO HAND" : leftFist ? "FIST" : "OPEN";
+        const value = leftOpenness === null ? "" : ` (${leftOpenness.toFixed(2)})`;
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.font = "16px monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`left hand: ${state}${value}`, 16, H - 16);
       }
     };
 
@@ -121,10 +197,10 @@ export default function ShooterGame() {
           const dt = Math.min((now - last) / 1000, 0.05);
           last = now;
 
-          const { right } = tracker.detect();
+          const { right, left } = tracker.detect();
           handVisible = !!right;
 
-          update(dt, right);
+          update(dt, right, left);
           render();
           rafId = requestAnimationFrame(loop);
         };
