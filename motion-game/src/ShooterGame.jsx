@@ -33,6 +33,10 @@ const ENEMY_ROTATION = Math.PI / 2;
 const ENEMY_SPEED = 120;
 const ENEMY_SPAWN_INTERVAL = 2;
 
+const PROJECTILE_HIT = 0.33;
+const ENEMY_HIT = 0.4;
+const DEBUG_HITBOXES = false;
+
 const DEBUG_HAND = true;
 
 export default function ShooterGame() {
@@ -147,10 +151,11 @@ export default function ShooterGame() {
 
       const step = PROJECTILE_SPEED * uiScale * dt;
       for (const p of projectiles) {
+        p.prevY = p.y;
         p.y -= step;
         p.angle += PROJECT_SPIN * dt;
       }
-      projectiles = projectiles.filter((p) => p.y > -PROJECTILE_SIZE * uiScale);
+    //   projectiles = projectiles.filter((p) => p.y > -PROJECTILE_SIZE * uiScale);
 
       enemyTime += dt;
 
@@ -162,7 +167,28 @@ export default function ShooterGame() {
 
       const enemyStep = ENEMY_SPEED * uiScale * dt;
       for (const e of enemies) e.y += enemyStep;
-      enemies = enemies.filter((e) => e.y < H + enemyDrawSize);
+
+      const hitDist = PROJECTILE_SIZE * uiScale * PROJECTILE_HIT + enemyDrawSize * ENEMY_HIT;
+
+      for (const e of enemies) {
+        for (const p of projectiles) {
+            if (p.hit) continue;
+
+            const closestY = Math.min(p.prevY, Math.max(p.y, e.y));
+            const dx = e.x -p.x;
+            const dy = e.y - closestY;
+
+            if (dx * dx + dy * dy < hitDist * hitDist) {
+                e.dead = true;
+                p.hit = true;
+                break;
+            }
+        }
+      }
+
+      projectiles = projectiles.filter((p) => !p.hit && p.y > -PROJECTILE_SIZE * uiScale);
+
+      enemies = enemies.filter((e) => !e.dead && e.y < H + enemyDrawSize);
     };
 
     const drawShip = () => {
@@ -237,6 +263,22 @@ export default function ShooterGame() {
       drawEnemies()
       drawProjectiles()
       drawShip();
+
+      if (DEBUG_HITBOXES) {
+        ctx.strokeStyle = "lime"
+        ctx.lineWidth = 1;
+        for (const e of enemies) {
+            ctx.beginPath();
+            ctx.arc(e.x, e.y + 2.5, (enemyDrawSize * ENEMY_HIT) - 2.5, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        for (const p of projectiles) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, PROJECTILE_SIZE * uiScale * PROJECTILE_HIT, 0, Math.PI * 2);
+            ctx.stroke()
+        }
+      }
 
       if (!handVisible) {
         ctx.fillStyle = "rgba(255,255,255,0.7)";
