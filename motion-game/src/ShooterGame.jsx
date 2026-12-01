@@ -12,7 +12,7 @@ const ANIM_FPS = 10;
 const SCALE = 0.5;
 const REF_HEIGHT = 900;
 
-const INPUT_MIN = 0.15;
+const INPUT_MIN = 0.35;
 const INPUT_MAX = 0.85;
 
 const SMOOTHING = 20;
