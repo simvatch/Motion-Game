@@ -4,6 +4,7 @@ import shipSprite from "./assets/Boost.png";
 import fireBallSprite from "./assets/Fireball.gif";
 import spaceBg from "./assets/space.jpg";
 import enemySprite from "./assets/bad_boost.png";
+import heartSprite from "./assets/heart.svg";
 
 const FRAME_SIZE = 192;
 const FRAME_COUNT = 5;
@@ -35,7 +36,10 @@ const ENEMY_SPAWN_INTERVAL = 2;
 
 const PROJECTILE_HIT = 0.33;
 const ENEMY_HIT = 0.4;
+const SHIP_HIT = 0.3;
 const DEBUG_HITBOXES = false;
+
+const MAX_LIVES = 5;
 
 const DEBUG_HAND = true;
 
@@ -64,6 +68,9 @@ export default function ShooterGame() {
     const enemyImg = new Image();
     enemyImg.src = enemySprite;
 
+    const heartImg = new Image();
+    heartImg.src = heartSprite;
+
     let W = 0;
     let H = 0;
     let uiScale = 1;
@@ -82,6 +89,9 @@ export default function ShooterGame() {
     let fireTimer = 0;
     let handVisible = false;
     let last = performance.now();
+
+    let score = 0;
+    let lives = MAX_LIVES;
 
     const resize = () => {
       const oldW = W;
@@ -181,8 +191,28 @@ export default function ShooterGame() {
             if (dx * dx + dy * dy < hitDist * hitDist) {
                 e.dead = true;
                 p.hit = true;
+                score += 1
                 break;
             }
+        }
+      }
+
+      const shipHitDist = drawSize * SHIP_HIT + enemyDrawSize * ENEMY_HIT;
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const dx = e.x - ship.x;
+        const dy = e.y - shipY;
+        
+        if (dx * dx + dy * dy < shipHitDist * shipHitDist) {
+            e.dead = true;
+            lives -= 1
+        }
+      }
+
+      for (const e of enemies) {
+        if (!e.dead && e.y >= H + enemyDrawSize) {
+            e.dead = true;
+            lives -= 1;
         }
       }
 
@@ -242,6 +272,21 @@ export default function ShooterGame() {
         ctx.restore();
       }
     };
+    
+    const drawHearts = () => {
+        if (!heartImg.complete || heartImg.naturalWidth === 0) return;
+
+        const h = 30 * uiScale;
+        const w = h * 1.1;
+        const gap = 8 * uiScale;
+        const top = 20 + 28 * uiScale + 12 * uiScale;
+
+        for (let i = 0; i < MAX_LIVES; i++) {
+            ctx.globalAlpha = i < lives ? 1 : 0.25;
+            ctx.drawImage(heartImg, 20 + i * (w + gap), top + 10, w, h);
+        }
+        ctx.globalAlpha = 1;
+    };
 
     const drawBackground = () => {
         if (!bgImg.complete || bgImg.naturalWidth === 0) {
@@ -263,6 +308,7 @@ export default function ShooterGame() {
       drawEnemies()
       drawProjectiles()
       drawShip();
+      drawHearts();
 
       if (DEBUG_HITBOXES) {
         ctx.strokeStyle = "lime"
@@ -278,6 +324,10 @@ export default function ShooterGame() {
             ctx.arc(p.x, p.y, PROJECTILE_SIZE * uiScale * PROJECTILE_HIT, 0, Math.PI * 2);
             ctx.stroke()
         }
+
+        ctx.beginPath();
+        ctx.arc(ship.x, shipY, drawSize * SHIP_HIT, 0, Math.PI * 2);
+        ctx.stroke();
       }
 
       if (!handVisible) {
@@ -286,6 +336,11 @@ export default function ShooterGame() {
         ctx.textAlign = "center";
         ctx.fillText("Show your right hand to the camera", W / 2, 40);
       }
+
+      ctx.fillStyle = "white";
+      ctx.font = `bold ${Math.round(28 * uiScale)}px sans-serif`;
+      ctx.textAlign = "left";
+      ctx.fillText(`Score: ${score}`, 20, 20 + 28 * uiScale);
 
       if (DEBUG_HAND) {
         const state = leftOpenness === null ? "NO HAND" : leftFist ? "FIST" : "OPEN";
