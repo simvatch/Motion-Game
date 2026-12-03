@@ -5,6 +5,7 @@ const HAND_MODEL =
 
 const PALM_POINTS = [0, 5, 9, 13, 17]
 const FINGERS = [[8, 5], [12, 9], [16, 13], [20, 17]];
+const FINGER_JOINTS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
 
 const RIGHT_HAND_LABEL = "Right"
 
@@ -14,13 +15,12 @@ function dist(a, b) {
     return Math.hypot((a.x - b.x) * ASPECT, a.y - b.y);
 }
 
-function handOpenness(landmarks) {
-    const wrist = landmarks[0];
-    let sum = 0;
-    for (const[tip, knuckle] of FINGERS) {
-        sum += dist(landmarks[tip], wrist) / dist(landmarks[knuckle], wrist);
+function handOpenness(lm) {
+    let min = 1;
+    for (const joints of FINGER_JOINTS) {
+        min = Math.min(min, fingerStraightness(joints, lm));
     }
-    return sum / FINGERS.length
+    return min;
 }
 
 function palmCenter(landmarks) {
@@ -31,6 +31,12 @@ function palmCenter(landmarks) {
         y += landmarks[i].y;
     }
     return { x: x / PALM_POINTS.length, y: y / PALM_POINTS.length, openness: handOpenness(landmarks) };
+}
+
+function fingerStraightness([base, mid, upper, tip], lm) {
+    const direct = dist(lm[base], lm[tip]);
+    const path = dist(lm[base], lm[mid]) + dist(lm[mid], lm[upper]) + dist(lm[upper], lm[tip]);
+    return direct / path;
 }
 
 export class Tracker {
@@ -49,6 +55,9 @@ export class Tracker {
       baseOptions: { modelAssetPath: HAND_MODEL, delegate: "GPU" },
       runningMode: "VIDEO",
       numHands: 2,
+      minHandDetectionConfidence: 0.4,
+      minHandPresenceConfidence: 0.4,
+      minTrackingConfidence: 0.4,
     });
 
     if (this.stopped) {

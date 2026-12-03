@@ -18,8 +18,8 @@ const INPUT_MAX = 0.85;
 
 const SMOOTHING = 20;
 
-const FIST_CLOSE = 1.35;
-const FIST_OPEN = 1.6;
+const FIST_CLOSE = 0.75;
+const FIST_OPEN = 0.92;
 
 const FIRE_COOLDOWN = 0.15;
 const PROJECTILE_SPEED = 1100;
@@ -90,8 +90,11 @@ export default function ShooterGame() {
     let handVisible = false;
     let last = performance.now();
 
+    let rightX = null;
+
     let score = 0;
     let lives = MAX_LIVES;
+    let gameOver = false;
 
     const resize = () => {
       const oldW = W;
@@ -132,6 +135,7 @@ export default function ShooterGame() {
     };
 
     const update = (dt, rightHand, leftHand) => {
+        rightX = rightHand ? 1 - rightHand.x : null;
       if (rightHand) {
         const mirrored = 1 - rightHand.x;
         const t = (mirrored - INPUT_MIN) / (INPUT_MAX - INPUT_MIN);
@@ -157,6 +161,10 @@ export default function ShooterGame() {
       } else {
         leftFist = false;
         leftOpenness = null;
+      }
+
+      if (lives <= 0) {
+        gameOver = true;
       }
 
       const step = PROJECTILE_SPEED * uiScale * dt;
@@ -349,6 +357,7 @@ export default function ShooterGame() {
         ctx.font = "16px monospace";
         ctx.textAlign = "left";
         ctx.fillText(`left hand: ${state}${value}`, 16, H - 16);
+        ctx.fillText(`right hand x: ${rightX === null ? "NO HAND" : rightX.toFixed(2)}`, 16, H - 56);
       }
     };
 
